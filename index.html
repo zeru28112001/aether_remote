@@ -204,6 +204,30 @@
       return id;
     }
 
+    function clearChatLog(message = "Start a conversation with AETHER.") {
+      $("chatLog").innerHTML = `<div class="empty">${escapeHtml(message)}</div>`;
+    }
+
+    async function loadSessionMessages() {
+      const session_id = setSession($("sessionId").value);
+      try {
+        const d = await api(`/sessions/${encodeURIComponent(session_id)}/messages?limit=50`);
+        const messages = Array.isArray(d.messages) ? d.messages : [];
+        clearChatLog(messages.length ? "No messages." : "Start a conversation with AETHER.");
+        for (const m of messages) {
+          const role = m.role === "assistant" ? "assistant" : "user";
+          addChatMessage(role, m.content || "", m.created_at ? new Date(m.created_at).toLocaleString() : "");
+        }
+        if (messages.length) {
+          $("chatMeta").textContent = `session=${session_id.slice(0,10)} | loaded ${messages.length} messages`;
+        }
+      } catch (e) {
+        // Keep UI usable if backend is old/offline.
+        clearChatLog("Start a conversation with AETHER.");
+        log("Could not load session messages: " + e.message);
+      }
+    }
+
     function base() {
       return $("baseUrl").value.replace(/\/+$/, "");
     }
@@ -461,15 +485,15 @@
     $("enqueueJob").addEventListener("click", enqueueJob);
     $("runTool").addEventListener("click", runTool);
     $("sendChat").addEventListener("click", sendChat);
-    $("newSession").addEventListener("click", () => { const id = setSession(newSessionId()); $("chatLog").innerHTML = '<div class="empty">New chat started.</div>'; $("chatMeta").textContent = ""; log("New chat session: " + id.slice(0,10)); });
+    $("newSession").addEventListener("click", async () => { const id = setSession(newSessionId()); clearChatLog("New chat started."); $("chatMeta").textContent = ""; log("New chat session: " + id.slice(0,10)); });
     $("chatMessage").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendChat(); } });
-    $("sessionId").addEventListener("change", () => setSession($("sessionId").value));
+    $("sessionId").addEventListener("change", async () => { setSession($("sessionId").value); await loadSessionMessages(); });
     $("clearLog").addEventListener("click", () => { $("log").textContent = "Log cleared."; });
     $("autoRefresh").addEventListener("change", setupAutoRefresh);
 
     loadBase();
     loadSession();
-    refreshAll();
+    refreshAll().then(() => loadSessionMessages());
   </script>
 </body>
 </html>
