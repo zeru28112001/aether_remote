@@ -63,6 +63,16 @@
     .status-dot.ok { background: var(--good); box-shadow: 0 0 0 3px rgba(125,211,167,.12); }
     .status-dot.bad { background: var(--bad); box-shadow: 0 0 0 3px rgba(240,141,141,.12); }
     .empty { color: var(--muted); padding: 18px 0; font-size: 13px; }
+    .chat-wrap { display:flex; flex-direction:column; min-height: 420px; }
+    .chat-log { flex:1; min-height: 280px; max-height: 420px; overflow:auto; padding: 12px; background:#0d1520; border:1px solid var(--line); border-radius:10px; display:flex; flex-direction:column; gap:10px; }
+    .msg { max-width: 88%; padding: 10px 12px; border-radius: 12px; line-height: 1.45; font-size: 14px; white-space: pre-wrap; word-break: break-word; }
+    .msg.user { align-self:flex-end; background:#1a3a2a; border:1px solid #2e6b4f; color:#eaf7f1; }
+    .msg.assistant { align-self:flex-start; background:#16212d; border:1px solid #2a3b4f; }
+    .msg .meta { margin-top:6px; font-size:11px; color: var(--muted); }
+    .chat-compose { display:flex; gap:10px; margin-top:12px; align-items:flex-end; }
+    .chat-compose textarea { min-height: 52px; max-height: 160px; flex:1; }
+    .chat-top { display:flex; gap:8px; align-items:center; margin-bottom:10px; flex-wrap:wrap; }
+    .chat-top .session { font-size:12px; color:var(--muted); }
     footer { padding: 0 24px 24px; color: var(--muted); font-size: 12px; max-width: 1400px; margin: 0 auto; }
     a { color: #9fd3ff; }
   </style>
@@ -143,20 +153,21 @@
     </div>
 
     <div class="split">
-      <div class="card section">
-        <h2>Chat test <span class="muted" style="text-transform:none;font-weight:400;">POST /chat</span></h2>
-        <div class="toolbar" style="margin-bottom:10px;">
-          <label class="muted" style="font-size:13px;">Session</label>
+      <div class="card section chat-wrap">
+        <h2>Chat <span class="muted" style="text-transform:none;font-weight:400;">session memory</span></h2>
+        <div class="chat-top">
+          <span class="session">Session:</span>
           <input id="sessionId" type="text" class="grow mono" placeholder="session id" />
-          <button id="newSession" class="small">New session</button>
+          <button id="newSession" class="small">New chat</button>
         </div>
-        <textarea id="chatMessage" placeholder="Type a message for AETHER...">What was my project name again?</textarea>
-        <div class="toolbar" style="margin-top:10px;">
+        <div id="chatLog" class="chat-log">
+          <div class="empty">Start a conversation with AETHER.</div>
+        </div>
+        <div class="chat-compose">
+          <textarea id="chatMessage" placeholder="Message AETHER..."></textarea>
           <button id="sendChat" class="primary">Send</button>
-          <span id="chatMeta" class="muted" style="font-size:12px;"></span>
         </div>
-        <div class="kv" style="margin:10px 0 6px;">Reply</div>
-        <pre id="chatReply">No chat yet.</pre>
+        <div id="chatMeta" class="muted" style="font-size:12px; margin-top:8px;"></div>
       </div>
 
       <div class="card section">
@@ -379,23 +390,41 @@
       }
     }
 
+    function escapeHtml(s) {
+      return String(s ?? "").replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+    function addChatMessage(role, text, meta="") {
+      const logEl = $("chatLog");
+      const empty = logEl.querySelector(".empty");
+      if (empty) empty.remove();
+      const wrap = document.createElement("div");
+      wrap.className = "msg " + (role === "user" ? "user" : "assistant");
+      wrap.innerHTML = `<div>${escapeHtml(text)}</div>${meta ? `<div class="meta">${escapeHtml(meta)}</div>` : ""}`;
+      logEl.appendChild(wrap);
+      logEl.scrollTop = logEl.scrollHeight;
+      return wrap;
+    }
+
     async function sendChat() {
       const message = $("chatMessage").value.trim();
       if (!message) return;
       const session_id = setSession($("sessionId").value);
-      $("chatReply").textContent = "Thinking...";
+      $("chatMessage").value = "";
+      addChatMessage("user", message);
+      const pending = addChatMessage("assistant", "Thinking...");
       $("chatMeta").textContent = "";
       try {
         const d = await api("/chat", { method: "POST", body: JSON.stringify({ message, session_id }) });
-        $("chatReply").textContent = d.reply || "(empty reply)";
-        const meta = [`session=${session_id.slice(0,10)}`, `intent=${d.intent}`, `memory=${d.used_memory}`, `verify=${d.verification?.status || "-"}`];
+        const meta = [`intent=${d.intent}`, `memory=${d.used_memory}`, `verify=${d.verification?.status || "-"}`];
         if (d.tool_results?.length) meta.push(`tools=${d.tool_results.map(t=>t.tool+":"+(t.ok?"ok":"err")).join(",")}`);
         if (d.warnings?.length) meta.push(`warnings=${d.warnings.length}`);
-        $("chatMeta").textContent = meta.join(" | ");
+        pending.innerHTML = `<div>${escapeHtml(d.reply || "(empty reply)")}</div><div class="meta">${escapeHtml(meta.join(" | "))}</div>`;
+        $("chatMeta").textContent = `session=${session_id.slice(0,10)} | ${meta.join(" | ")}`;
         log(`Chat (${session_id.slice(0,10)}): intent=${d.intent} memory=${d.used_memory}`);
         await Promise.allSettled([loadJobs(), loadMemory(), loadRuntime()]);
       } catch (e) {
-        $("chatReply").textContent = "Error: " + e.message;
+        pending.innerHTML = `<div>${escapeHtml("Error: " + e.message)}</div>`;
+        $("chatMeta").textContent = `session=${session_id.slice(0,10)} | error`;
         log("Chat failed: " + e.message);
       }
     }
@@ -432,7 +461,8 @@
     $("enqueueJob").addEventListener("click", enqueueJob);
     $("runTool").addEventListener("click", runTool);
     $("sendChat").addEventListener("click", sendChat);
-    $("newSession").addEventListener("click", () => { const id = setSession(newSessionId()); log("New chat session: " + id.slice(0,10)); $("chatReply").textContent = "New session started."; $("chatMeta").textContent = ""; });
+    $("newSession").addEventListener("click", () => { const id = setSession(newSessionId()); $("chatLog").innerHTML = '<div class="empty">New chat started.</div>'; $("chatMeta").textContent = ""; log("New chat session: " + id.slice(0,10)); });
+    $("chatMessage").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendChat(); } });
     $("sessionId").addEventListener("change", () => setSession($("sessionId").value));
     $("clearLog").addEventListener("click", () => { $("log").textContent = "Log cleared."; });
     $("autoRefresh").addEventListener("change", setupAutoRefresh);
