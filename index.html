@@ -1,0 +1,420 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AETHER Remote</title>
+  <style>
+    :root {
+      --bg: #0b1117;
+      --bg2: #121a22;
+      --card: #151f2a;
+      --line: #243243;
+      --text: #e7eef6;
+      --muted: #9ab0c6;
+      --accent: #7dd3a7;
+      --warn: #f2c46d;
+      --bad: #f08d8d;
+      --good: #7dd3a7;
+      --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: var(--sans); background: linear-gradient(180deg, #0b1117, #0e1620); color: var(--text); }
+    header { padding: 20px 24px; border-bottom: 1px solid var(--line); display: flex; gap: 16px; align-items: end; justify-content: space-between; flex-wrap: wrap; position: sticky; top: 0; background: rgba(11,17,23,.92); backdrop-filter: blur(8px); }
+    h1 { margin: 0; font-size: 22px; letter-spacing: .04em; }
+    .sub { color: var(--muted); font-size: 13px; margin-top: 4px; }
+    .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    input, textarea, select, button {
+      font: inherit; color: var(--text); background: #0f1822; border: 1px solid var(--line);
+      border-radius: 8px; padding: 10px 12px;
+    }
+    input[type="text"] { min-width: 280px; }
+    textarea { width: 100%; min-height: 72px; resize: vertical; font-family: var(--mono); font-size: 13px; }
+    button { cursor: pointer; background: #162433; }
+    button:hover { border-color: #3a5872; }
+    button.primary { background: #183426; border-color: #2e6b4f; color: #c9f3de; }
+    button.small { padding: 6px 10px; font-size: 12px; }
+    main { padding: 20px 24px 40px; max-width: 1400px; margin: 0 auto; }
+    .grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 14px; }
+    @media (max-width: 1100px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 700px) { .grid { grid-template-columns: 1fr; } input[type="text"]{min-width: 0; width: 100%;} }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; min-width: 0; }
+    .card h2 { margin: 0 0 12px; font-size: 13px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .06em; display: flex; justify-content: space-between; gap: 8px; }
+    .big { font-size: 22px; font-weight: 650; margin-bottom: 8px; }
+    .kv { font-size: 13px; color: var(--muted); margin: 4px 0; word-break: break-word; }
+    .kv b { color: var(--text); font-weight: 500; }
+    .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; border: 1px solid var(--line); }
+    .ok { color: var(--good); border-color: #2e6b4f; background: #11281d; }
+    .bad { color: var(--bad); border-color: #6b3a3a; background: #2a1414; }
+    .warn { color: var(--warn); border-color: #6b5a2e; background: #2a2312; }
+    .muted { color: var(--muted); }
+    .section { margin-top: 14px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    th { color: var(--muted); font-weight: 600; font-size: 12px; }
+    .mono { font-family: var(--mono); font-size: 12px; }
+    pre { margin: 0; white-space: pre-wrap; word-break: break-word; font-family: var(--mono); font-size: 12px; color: #cfe0f0; background: #0d1520; border: 1px solid var(--line); padding: 12px; border-radius: 8px; max-height: 280px; overflow: auto; }
+    .split { display: grid; grid-template-columns: 1.4fr 1fr; gap: 14px; }
+    @media (max-width: 1000px) { .split { grid-template-columns: 1fr; } }
+    .toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+    .grow { flex: 1; }
+    .status-dot { width: 8px; height: 8px; border-radius: 50%; background: #666; display: inline-block; margin-right: 6px; }
+    .status-dot.ok { background: var(--good); box-shadow: 0 0 0 3px rgba(125,211,167,.12); }
+    .status-dot.bad { background: var(--bad); box-shadow: 0 0 0 3px rgba(240,141,141,.12); }
+    .empty { color: var(--muted); padding: 18px 0; font-size: 13px; }
+    footer { padding: 0 24px 24px; color: var(--muted); font-size: 12px; max-width: 1400px; margin: 0 auto; }
+    a { color: #9fd3ff; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>AETHER REMOTE</h1>
+      <div class="sub">Local dashboard for AETHER brain — health, memory, tools, jobs.</div>
+    </div>
+    <div class="row">
+      <label class="muted" for="baseUrl" style="font-size:13px;">API base</label>
+      <input id="baseUrl" type="text" value="http://127.0.0.1:8000" spellcheck="false" />
+      <button id="saveBase" class="small">Save</button>
+      <button id="refreshAll" class="primary">Refresh</button>
+      <label class="muted" style="font-size:13px;"><input id="autoRefresh" type="checkbox" /> auto 5s</label>
+    </div>
+  </header>
+
+  <main>
+    <div class="grid">
+      <div class="card">
+        <h2>System <span id="healthPill" class="pill">unknown</span></h2>
+        <div class="big"><span id="healthDot" class="status-dot"></span><span id="healthText">Not connected</span></div>
+        <div class="kv">Model: <b id="modelId">-</b></div>
+        <div class="kv">Provider/LoRA: <b id="lora">-</b></div>
+        <div class="kv">Env: <b id="env">-</b></div>
+      </div>
+      <div class="card">
+        <h2>Memory <span id="memoryPill" class="pill">unknown</span></h2>
+        <div class="big" id="memoryBackend">-</div>
+        <div class="kv">Vector: <b id="memoryVector">-</b></div>
+        <div class="kv">Embedding: <b id="memoryEmbed">-</b></div>
+        <div class="kv">Error: <b id="memoryErr">-</b></div>
+      </div>
+      <div class="card">
+        <h2>Runtime <span id="runtimePill" class="pill">unknown</span></h2>
+        <div class="big" id="runtimeState">-</div>
+        <div class="kv">Poll interval: <b id="runtimePoll">-</b></div>
+        <div class="kv">Jobs DB: <b id="runtimeDb" class="mono">-</b></div>
+        <div class="kv">Counts: <b id="runtimeCounts">-</b></div>
+      </div>
+      <div class="card">
+        <h2>MCP <span id="mcpPill" class="pill">unknown</span></h2>
+        <div class="big" id="mcpState">-</div>
+        <div class="kv">Configured: <b id="mcpConfigured">-</b></div>
+        <div class="kv">Reachable: <b id="mcpReachable">-</b></div>
+        <div class="kv">Tools available: <b id="toolCount">-</b></div>
+      </div>
+    </div>
+
+    <div class="split">
+      <div class="card section">
+        <h2>Jobs <span class="muted" style="text-transform:none;font-weight:400;">background queue</span></h2>
+        <div class="toolbar">
+          <input id="jobMessage" type="text" class="grow" placeholder="Message to enqueue (e.g. check system status)" />
+          <button id="enqueueJob" class="primary">Enqueue job</button>
+          <button id="refreshJobs">Refresh jobs</button>
+        </div>
+        <div id="jobsWrap"><div class="empty">No jobs loaded.</div></div>
+      </div>
+
+      <div class="card section">
+        <h2>Tools <span class="muted" style="text-transform:none;font-weight:400;">local + MCP</span></h2>
+        <div class="toolbar">
+          <select id="toolSelect" class="grow"><option value="">Load tools...</option></select>
+          <button id="refreshTools">Refresh</button>
+        </div>
+        <div class="kv" style="margin-bottom:8px;">Arguments (JSON)</div>
+        <textarea id="toolArgs">{}</textarea>
+        <div class="toolbar" style="margin-top:10px;">
+          <label class="muted" style="font-size:13px;"><input id="toolApproved" type="checkbox" /> approved</label>
+          <button id="runTool" class="primary">Run tool</button>
+        </div>
+        <div class="kv" style="margin:10px 0 6px;">Result</div>
+        <pre id="toolResult">No tool call yet.</pre>
+      </div>
+    </div>
+
+    <div class="split">
+      <div class="card section">
+        <h2>Chat test <span class="muted" style="text-transform:none;font-weight:400;">POST /chat</span></h2>
+        <textarea id="chatMessage" placeholder="Type a message for AETHER...">What was my project name again?</textarea>
+        <div class="toolbar" style="margin-top:10px;">
+          <button id="sendChat" class="primary">Send</button>
+          <span id="chatMeta" class="muted" style="font-size:12px;"></span>
+        </div>
+        <div class="kv" style="margin:10px 0 6px;">Reply</div>
+        <pre id="chatReply">No chat yet.</pre>
+      </div>
+
+      <div class="card section">
+        <h2>Event log</h2>
+        <div class="toolbar">
+          <button id="clearLog" class="small">Clear</button>
+        </div>
+        <pre id="log">Dashboard ready.</pre>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    Tip: serve this folder with <span class="mono">python3 -m http.server 5173</span> then open <span class="mono">http://127.0.0.1:5173</span>. AETHER API must be running.
+  </footer>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const state = { timer: null };
+
+    function base() {
+      return $("baseUrl").value.replace(/\/+$/, "");
+    }
+    function saveBase() {
+      localStorage.setItem("aether_remote_base", base());
+      log("Saved API base: " + base());
+    }
+    function loadBase() {
+      const v = localStorage.getItem("aether_remote_base");
+      if (v) $("baseUrl").value = v;
+    }
+    function log(msg) {
+      const t = new Date().toLocaleTimeString();
+      const el = $("log");
+      el.textContent = `[${t}] ${msg}\n` + el.textContent.slice(0, 8000);
+    }
+    function pill(el, kind, text) {
+      el.className = "pill " + (kind || "");
+      el.textContent = text;
+    }
+    function fmt(v) {
+      if (v === null || v === undefined || v === "") return "-";
+      if (typeof v === "object") return JSON.stringify(v);
+      return String(v);
+    }
+    async function api(path, opts = {}) {
+      const res = await fetch(base() + path, {
+        headers: { "Content-Type": "application/json", ...(opts.headers || {}) },
+        ...opts,
+      });
+      const text = await res.text();
+      let data;
+      try { data = text ? JSON.parse(text) : null; } catch { data = text; }
+      if (!res.ok) {
+        const detail = data && data.detail ? data.detail : text;
+        throw new Error(`${res.status} ${detail}`);
+      }
+      return data;
+    }
+
+    async function loadHealth() {
+      try {
+        const d = await api("/health");
+        $("healthDot").className = "status-dot ok";
+        $("healthText").textContent = "Online";
+        pill($("healthPill"), "ok", "ok");
+        $("modelId").textContent = fmt(d.model_id);
+        $("lora").textContent = (d.lora_adapter || "none");
+        $("env").textContent = fmt(d.env);
+        $("mcpConfigured").textContent = fmt(d.mcp_configured);
+      } catch (e) {
+        $("healthDot").className = "status-dot bad";
+        $("healthText").textContent = "Offline";
+        pill($("healthPill"), "bad", "down");
+        $("modelId").textContent = "-";
+        $("lora").textContent = "-";
+        $("env").textContent = "-";
+        throw e;
+      }
+    }
+
+    async function loadMemory() {
+      const d = await api("/memory/status");
+      pill($("memoryPill"), d.enabled ? "ok" : "warn", d.enabled ? "enabled" : "disabled");
+      $("memoryBackend").textContent = fmt(d.backend);
+      $("memoryVector").textContent = fmt(d.vector_enabled);
+      $("memoryEmbed").textContent = `${fmt(d.embedding_provider)} (dim ${fmt(d.embedding_dim)})`;
+      $("memoryErr").textContent = d.last_error || (d.embedding_error || "none");
+    }
+
+    async function loadRuntime() {
+      const d = await api("/runtime/status");
+      pill($("runtimePill"), d.scheduler_running ? "ok" : "warn", d.scheduler_running ? "running" : "stopped");
+      $("runtimeState").textContent = d.scheduler_running ? "Scheduler running" : "Scheduler stopped";
+      $("runtimePoll").textContent = fmt(d.poll_interval_s) + "s";
+      $("runtimeDb").textContent = fmt(d.jobs_db_path);
+      const counts = d.counts || {};
+      const parts = Object.keys(counts).length ? Object.entries(counts).map(([k,v]) => `${k}:${v}`) : ["none"];
+      $("runtimeCounts").textContent = parts.join("  ");
+    }
+
+    async function loadMcp() {
+      const d = await api("/mcp/status");
+      const ok = d.configured && d.reachable;
+      pill($("mcpPill"), ok ? "ok" : (d.configured ? "warn" : ""), ok ? "connected" : (d.configured ? "unreachable" : "not configured"));
+      $("mcpState").textContent = ok ? "Worker connected" : (d.configured ? "Configured, unreachable" : "Not configured");
+      $("mcpConfigured").textContent = fmt(d.configured);
+      $("mcpReachable").textContent = fmt(d.reachable);
+    }
+
+    async function loadTools() {
+      const d = await api("/tools");
+      const tools = d.tools || [];
+      $("toolCount").textContent = String(tools.length);
+      const sel = $("toolSelect");
+      const prev = sel.value;
+      sel.innerHTML = "";
+      if (!tools.length) {
+        sel.innerHTML = '<option value="">No tools</option>';
+        return;
+      }
+      for (const t of tools) {
+        const opt = document.createElement("option");
+        opt.value = t.name;
+        opt.textContent = `${t.name} (${t.source}${t.requires_approval ? ", approval" : ""})`;
+        opt.dataset.schema = JSON.stringify(t.input_schema || {});
+        sel.appendChild(opt);
+      }
+      if ([...sel.options].some(o => o.value === prev)) sel.value = prev;
+    }
+
+    async function runTool() {
+      const name = $("toolSelect").value;
+      if (!name) return;
+      let args = {};
+      try { args = JSON.parse($("toolArgs").value || "{}"); }
+      catch (e) { $("toolResult").textContent = "Invalid JSON arguments: " + e.message; return; }
+      $("toolResult").textContent = "Running...";
+      try {
+        const d = await api("/tools/call", {
+          method: "POST",
+          body: JSON.stringify({ tool: name, arguments: args, approved: $("toolApproved").checked }),
+        });
+        $("toolResult").textContent = JSON.stringify(d, null, 2);
+        log(`Tool ${name}: ${d.ok ? "ok" : "error"}`);
+        await loadJobs().catch(() => {});
+      } catch (e) {
+        $("toolResult").textContent = "Error: " + e.message;
+        log(`Tool ${name} failed: ${e.message}`);
+      }
+    }
+
+    function statusPill(s) {
+      const map = { succeeded: "ok", running: "warn", queued: "warn", failed: "bad", dead: "bad" };
+      return `<span class="pill ${map[s] || ""}">${esc(s)}</span>`;
+    }
+    function esc(s) {
+      return String(s ?? "").replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+
+    async function loadJobs() {
+      const jobs = await api("/jobs?limit=20");
+      if (!jobs.length) { $("jobsWrap").innerHTML = '<div class="empty">No jobs yet.</div>'; return; }
+      const rows = jobs.map(j => {
+        const preview = j.result && j.result.reply ? String(j.result.reply).slice(0, 100) : (j.last_error || (j.payload && j.payload.message) || "");
+        const canRetry = ["failed", "dead", "succeeded"].includes(j.status);
+        return `<tr>
+          <td class="mono">${esc(j.id.slice(0, 8))}</td>
+          <td>${statusPill(j.status)}</td>
+          <td>${esc(j.attempts)}/${esc(j.max_attempts)}</td>
+          <td>${esc(new Date(j.updated_at).toLocaleString())}</td>
+          <td>${esc(preview).replace(/\n/g, " ")}</td>
+          <td>${canRetry ? `<button class="small" data-retry="${esc(j.id)}">Retry</button>` : ""}</td>
+        </tr>`;
+      }).join("");
+      $("jobsWrap").innerHTML = `<table>
+        <thead><tr><th>ID</th><th>Status</th><th>Attempts</th><th>Updated</th><th>Result / message</th><th></th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>`;
+      $("jobsWrap").querySelectorAll("[data-retry]").forEach(btn => {
+        btn.addEventListener("click", async () => {
+          btn.disabled = true;
+          try {
+            await api(`/jobs/${btn.dataset.retry}/retry`, { method: "POST" });
+            log("Retried job " + btn.dataset.retry.slice(0,8));
+            await loadJobs();
+          } catch (e) { log("Retry failed: " + e.message); }
+          finally { btn.disabled = false; }
+        });
+      });
+    }
+
+    async function enqueueJob() {
+      const message = $("jobMessage").value.trim();
+      if (!message) return;
+      try {
+        const d = await api("/jobs", { method: "POST", body: JSON.stringify({ message }) });
+        log(`Enqueued job ${d.id.slice(0,8)}`);
+        $("jobMessage").value = "";
+        await loadJobs();
+        await loadRuntime();
+      } catch (e) {
+        log("Enqueue failed: " + e.message);
+      }
+    }
+
+    async function sendChat() {
+      const message = $("chatMessage").value.trim();
+      if (!message) return;
+      $("chatReply").textContent = "Thinking...";
+      $("chatMeta").textContent = "";
+      try {
+        const d = await api("/chat", { method: "POST", body: JSON.stringify({ message }) });
+        $("chatReply").textContent = d.reply || "(empty reply)";
+        const meta = [`intent=${d.intent}`, `memory=${d.used_memory}`, `verify=${d.verification?.status || "-"}`];
+        if (d.tool_results?.length) meta.push(`tools=${d.tool_results.map(t=>t.tool+":"+(t.ok?"ok":"err")).join(",")}`);
+        if (d.warnings?.length) meta.push(`warnings=${d.warnings.length}`);
+        $("chatMeta").textContent = meta.join(" | ");
+        log(`Chat: intent=${d.intent} memory=${d.used_memory}`);
+        await Promise.allSettled([loadJobs(), loadMemory(), loadRuntime()]);
+      } catch (e) {
+        $("chatReply").textContent = "Error: " + e.message;
+        log("Chat failed: " + e.message);
+      }
+    }
+
+    async function refreshAll() {
+      const tasks = [
+        ["health", loadHealth],
+        ["memory", loadMemory],
+        ["runtime", loadRuntime],
+        ["mcp", loadMcp],
+        ["tools", loadTools],
+        ["jobs", loadJobs],
+      ];
+      let ok = 0;
+      for (const [name, fn] of tasks) {
+        try { await fn(); ok++; }
+        catch (e) { log(`${name} error: ${e.message}`); }
+      }
+      if (ok === tasks.length) log("Refresh complete.");
+    }
+
+    function setupAutoRefresh() {
+      if (state.timer) { clearInterval(state.timer); state.timer = null; }
+      if ($("autoRefresh").checked) {
+        state.timer = setInterval(() => refreshAll(), 5000);
+        log("Auto-refresh enabled (5s).");
+      }
+    }
+
+    $("saveBase").addEventListener("click", saveBase);
+    $("refreshAll").addEventListener("click", refreshAll);
+    $("refreshJobs").addEventListener("click", () => loadJobs().catch(e => log(e.message)));
+    $("refreshTools").addEventListener("click", () => loadTools().catch(e => log(e.message)));
+    $("enqueueJob").addEventListener("click", enqueueJob);
+    $("runTool").addEventListener("click", runTool);
+    $("sendChat").addEventListener("click", sendChat);
+    $("clearLog").addEventListener("click", () => { $("log").textContent = "Log cleared."; });
+    $("autoRefresh").addEventListener("change", setupAutoRefresh);
+
+    loadBase();
+    refreshAll();
+  </script>
+</body>
+</html>
