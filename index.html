@@ -145,6 +145,11 @@
     <div class="split">
       <div class="card section">
         <h2>Chat test <span class="muted" style="text-transform:none;font-weight:400;">POST /chat</span></h2>
+        <div class="toolbar" style="margin-bottom:10px;">
+          <label class="muted" style="font-size:13px;">Session</label>
+          <input id="sessionId" type="text" class="grow mono" placeholder="session id" />
+          <button id="newSession" class="small">New session</button>
+        </div>
         <textarea id="chatMessage" placeholder="Type a message for AETHER...">What was my project name again?</textarea>
         <div class="toolbar" style="margin-top:10px;">
           <button id="sendChat" class="primary">Send</button>
@@ -171,6 +176,22 @@
   <script>
     const $ = (id) => document.getElementById(id);
     const state = { timer: null };
+
+    function newSessionId() {
+      return "dash-" + Math.random().toString(36).slice(2, 10) + "-" + Date.now().toString(36);
+    }
+    function loadSession() {
+      let v = localStorage.getItem("aether_remote_session");
+      if (!v) { v = newSessionId(); localStorage.setItem("aether_remote_session", v); }
+      $("sessionId").value = v;
+      return v;
+    }
+    function setSession(v) {
+      const id = (v || "").trim() || newSessionId();
+      localStorage.setItem("aether_remote_session", id);
+      $("sessionId").value = id;
+      return id;
+    }
 
     function base() {
       return $("baseUrl").value.replace(/\/+$/, "");
@@ -361,16 +382,17 @@
     async function sendChat() {
       const message = $("chatMessage").value.trim();
       if (!message) return;
+      const session_id = setSession($("sessionId").value);
       $("chatReply").textContent = "Thinking...";
       $("chatMeta").textContent = "";
       try {
-        const d = await api("/chat", { method: "POST", body: JSON.stringify({ message }) });
+        const d = await api("/chat", { method: "POST", body: JSON.stringify({ message, session_id }) });
         $("chatReply").textContent = d.reply || "(empty reply)";
-        const meta = [`intent=${d.intent}`, `memory=${d.used_memory}`, `verify=${d.verification?.status || "-"}`];
+        const meta = [`session=${session_id.slice(0,10)}`, `intent=${d.intent}`, `memory=${d.used_memory}`, `verify=${d.verification?.status || "-"}`];
         if (d.tool_results?.length) meta.push(`tools=${d.tool_results.map(t=>t.tool+":"+(t.ok?"ok":"err")).join(",")}`);
         if (d.warnings?.length) meta.push(`warnings=${d.warnings.length}`);
         $("chatMeta").textContent = meta.join(" | ");
-        log(`Chat: intent=${d.intent} memory=${d.used_memory}`);
+        log(`Chat (${session_id.slice(0,10)}): intent=${d.intent} memory=${d.used_memory}`);
         await Promise.allSettled([loadJobs(), loadMemory(), loadRuntime()]);
       } catch (e) {
         $("chatReply").textContent = "Error: " + e.message;
@@ -410,10 +432,13 @@
     $("enqueueJob").addEventListener("click", enqueueJob);
     $("runTool").addEventListener("click", runTool);
     $("sendChat").addEventListener("click", sendChat);
+    $("newSession").addEventListener("click", () => { const id = setSession(newSessionId()); log("New chat session: " + id.slice(0,10)); $("chatReply").textContent = "New session started."; $("chatMeta").textContent = ""; });
+    $("sessionId").addEventListener("change", () => setSession($("sessionId").value));
     $("clearLog").addEventListener("click", () => { $("log").textContent = "Log cleared."; });
     $("autoRefresh").addEventListener("change", setupAutoRefresh);
 
     loadBase();
+    loadSession();
     refreshAll();
   </script>
 </body>
